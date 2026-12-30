@@ -3,3 +3,4 @@
 *.pdf binary
 *.ttf binary
 editions/*.html -text -diff linguist-generated=true
+archives/pdf/*.part binary linguist-generated=true
