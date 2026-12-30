@@ -1,4 +1,6 @@
-import {makeWorld} from './world.js';
+import {sceneFor,games} from './scenes.js';
+import {missions,ids,heat,complete,restored,nextOf} from './campaign.js';
+import {progress,checklist,investigation,status} from './logbook.js';
 import {startState,angle,clamp,say,note,brew,spill,extend,update,roles,objective,bearing,route,ready,social,inFrame,free,choose,beats,lock,tune} from './mission.js';
 const $=q=>document.querySelector(q), el=id=>document.getElementById(id);
 const read=(key,d)=>{try{return JSON.parse(localStorage.getItem('pollen03:'+key))??d}catch{return d}};
@@ -8,10 +10,16 @@ const cfg=Object.assign({assist:false,sound:true,eco:matchMedia('(pointer:coarse
 const canvas=el('world'),keys=new Set(),offsets=[{},{}],joy={x:0,y:0};
 let s=startState(),world,run=false,mode='menu',last=0,tickAt=0,nav=null,oldButtons='',raf=0,timeMark=0,turn=0;
 let saved=read('save',null),record=read('history',{}),audio,drag=null,hand=-1,press=null,modalActions=[];
-const valid=z=>z&&z.v===1&&Number.isFinite(z.x)&&Number.isFinite(z.z)&&Array.isArray(z.coffee)&&Array.isArray(z.notes)&&!z.done;
+const book=restored(read('campaign',null),record);
+const storeBook=()=>save('campaign',book);
+const requested=new URL(location.href).searchParams.get('mission');
+let id=ids.includes(requested)?requested:read('last','office'),game,lookX=0,lookY=0;
+if(!ids.includes(id))id='office';
+const slot=()=>id==='office'?'save':'save-'+id;
+const valid=z=>game?z&&z.v===2&&z.id===id&&!z.done&&Number.isFinite(z.clock):z&&z.v===1&&Number.isFinite(z.x)&&Number.isFinite(z.z)&&Array.isArray(z.coffee)&&Array.isArray(z.notes)&&!z.done;
 function stash(){
  if(!world||s.done||mode==='menu'||mode==='loading')return;
- saved=JSON.parse(JSON.stringify({...s,v:1}));save('save',saved);
+ saved=JSON.parse(JSON.stringify({...s,v:game?2:1,id}));save(slot(),saved);
 }
 function power(){
  if(cfg.sound&&window.AudioContext)try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume()}catch{}
@@ -26,7 +34,7 @@ function sound(type='click'){
  o.connect(g).connect(audio.destination);o.start();o.stop(t+d+.02);
 }
 function resetInputs(){
- keys.clear();joy.x=joy.y=0;$('#move i').style.transform='none';drag=null;press=null;hand=-1;turn=0;
+ keys.clear();joy.x=joy.y=0;$('#move i').style.transform='none';drag=null;press=null;hand=-1;turn=0;lookX=lookY=0;
 }
 function buttons(container,items){
  container.replaceChildren();
@@ -43,17 +51,45 @@ if(globalThis.POLLEN_BOOK){
  el('bible').href=URL.createObjectURL(new Blob([globalThis.POLLEN_BOOK],{type:'text/html;charset=UTF-8'}));
  delete globalThis.POLLEN_BOOK;
 }
+function select(where){
+ if(!ids.includes(where)||mode==='loading')return;
+ id=where;game=games[id];saved=read(slot(),null);
+ const m=missions[id];el('menu').dataset.id=id;
+ document.querySelectorAll('#missions button').forEach(button=>{
+  button.setAttribute('aria-pressed',String(button.dataset.id===id));
+  button.classList.toggle('passed',!!book.visits[button.dataset.id]);
+ });
+ $('.ticket small').textContent=m.time+'  /  MISSION '+m.code;
+ $('.ticket h2').textContent=m.title;$('.ticket p').textContent=m.pitch;
+ el('resume').hidden=!valid(saved);
+ el('record').textContent=progress(book)+'   ·   FBI +'+heat(book);
+ el('start').textContent=valid(saved)?'Recommencer →':'Entrer dans le cockpit →';
+}
 function mainMenu(){
  mode='menu';run=false;el('overlay').hidden=el('hud').hidden=true;el('menu').hidden=false;el('start').disabled=false;
- el('resume').hidden=!valid(saved);
- el('record').textContent=Object.keys(record).length?'Meilleurs temps  ·  '+Object.entries(roles)
-  .filter(([k])=>k in record).map(([k,v])=>v+' '+record[k]+' s').join('   /   '):'';
+ select(id);
+}
+document.querySelectorAll('#missions button').forEach(button=>{
+ button.onclick=()=>{if(mode==='menu'){select(button.dataset.id);power();sound()}};
+});
+function journal(back=mainMenu,open=''){investigation(book,modal,storeBook,back,open)}
+el('journal').onclick=()=>journal();
+function otherHelp(back){
+ const driving=id==='parking';
+ modal('help','Cabine  /  '+missions[id].name,driving?'Dans la file':'Au rayon bébé',
+  '<p><b>Avancer</b> · ZQSD, WASD ou stick gauche. Glisse pour regarder autour de toi. Les flèches et le stick droit orientent aussi le regard.</p>'+
+  '<p><b>G</b> ou objectif en haut pour suivre le guide. <b>F, 1, 2, 3</b> ou boutons A, X, B pour agir. Y active le guide. Le bouton Appui, Espace ou LB aide à garder le cap.</p>'+
+  '<p><b>R</b> ou RB appelle '+missions[id].pilot+'. V ouvre le dossier. P ou Échap suspend la mission.</p>'+
+  (driving?'<p>Relâche pour freiner. Remercie le conducteur puis rejoins la borne. Essaie la pince et demande à Bulle de la stabiliser. Les essuie-glaces libèrent ton champ de vision.</p>':
+   '<p>Place les courses de part et d’autre du chariot. Si la boîte de lait monte, choisis la pyramide, la réserve ou la caisse. Appelle Zia dans le froid pour agrandir la zone de précision.</p>'),
+  [['Retour',back,true]]);
 }
 function resume(){
  mode='play';el('overlay').hidden=true;el('menu').hidden=true;el('hud').hidden=false;last=performance.now();run=true;
  cancelAnimationFrame(raf);resetInputs();oldButtons='';sync();raf=requestAnimationFrame(frame);
 }
 function help(back){
+ if(game)return otherHelp(back);
  modal('help','Mode d’emploi  /  M03','Aux commandes de Martin',
  '<p><b>Marcher</b> · ZQSD, WASD ou stick gauche. Glisse la vue avec la souris ou le doigt, ou utilise les flèches et le stick droit.</p>'+
  '<p><b>Guidage</b> · G, bouton Y ou objectif en haut. Martin rejoint la prochaine station. Tout mouvement manuel reprend la main.</p>'+
@@ -78,12 +114,19 @@ function report(lines){
 function dossier(){
  if(!run)return;
  stash();
+ if(game){
+  modal('dossier','Surveillance  /  '+missions[id].name,game.view(s).camera,
+   '<p>'+status(book)+' avant cette mission.</p><p>'+(s.evidence?missions[id].proof+' La pièce sera ajoutée au bilan.':
+    id==='parking'?'Le passager aperçoit ton coude à travers la vitre. Bulle peut te guider.':'La caméra repère la boîte lorsqu’elle se détache du présentoir. Stabilise ta charge.')+'</p>',
+   [['Retour au cockpit',resume,true],['Bilan de campagne',()=>journal(()=>{s.heat=heat(book);resume()})]]);
+  return;
+ }
  const title=s.cleared?'Vidéo classée':s.evidence?'Extension filmée':'Aucune preuve';
  const detail=s.cleared?'Lane a accepté ton explication. Une nouvelle extension dans le champ de la caméra relancerait son enquête.':
   s.evidence?(s.talked?'Lane conserve la vidéo et annonce une filature.':'Lane attend au conseil. Piko connaît bien les reflets de cette vitre.') :
   inFrame(s)?'Tu es dans le champ. Un geste mécanique ici vaut deux points. Renverser un café laisse une tache, sans ouvrir de dossier.':'Tu es hors champ. Le bras peut prendre le badge à moins de 3,65 m si tu le vises.';
  modal('dossier','Caméra du hall   /   FBI +'+(s.evidence&&!s.cleared?2:0),title,
-  '<p>'+detail+'</p><p>Gobelets perdus · '+Number(s.spill)+'</p>',[['Retour au cockpit',resume,true]]);
+  '<p>'+detail+'</p><p>'+status(book)+' avant cette mission.</p><p>Gobelets perdus · '+Number(s.spill)+'</p>',[['Retour au cockpit',resume,true]]);
  if(typeof s.frame==='string'&&s.frame.startsWith('data:image/jpeg;base64,')){
   const img=new Image();img.id='evidence';img.src=s.frame;img.alt='Arrêt sur image du bras droit de Martin vu par la caméra du hall';
   el('modalBody').append(img);
@@ -92,28 +135,59 @@ function dossier(){
 el('camera').onclick=dossier;
 function pause(){
  if(!world)return;
- stash();modal('pause','M03   /   '+(disk?'Progression enregistrée':'Mémoire temporaire'),'Pause café',
- '<p>'+objective(s)[1]+' · '+Math.floor(s.clock)+' s de pilotage</p><p>'+report(s.notes.slice(-2))+'</p>',
+ stash();modal('pause','M'+missions[id].code+'   /   '+(disk?'Progression enregistrée':'Mémoire temporaire'),game?'Pause':'Pause café',
+ '<p>'+(game?game.view(s).goal:objective(s)[1])+' · '+Math.floor(s.clock)+' s de pilotage</p><p>'+report(s.notes?.slice(-2)||[])+'</p>',
  [['Reprendre',resume,true],['Commandes',()=>help(pause)],['Réglages',()=>options(pause)],['Recommencer',()=>begin(false)],['Menu',mainMenu]]);
 }
 function end(){
- const key=s.role;run=false;
- record[key]=Math.min(record[key]??Infinity,Math.round(s.clock));save('history',record);saved=null;save('save',null);
- const other=Object.entries(roles).map(([k,v])=>((k in record)?'✓ ':'○ ')+v).join('  ·  ');
- modal('finish','Ordre de mission 04   /   '+Object.keys(record).length+' sur 3',roles[key],
- '<p><b>'+({wave:'Le directeur dort. Toute la salle réfléchit en silence.',gift:'La première diapositive apparaît. June te garde une place.',help:'Un câble, deux tasses et une réunion sauvée.'})[key]+'</b></p>'+
- '<p>'+Math.round(s.clock)+' s · '+s.walk.toFixed(1)+' m · '+s.spill+' café(s) perdu(s) · '+s.tries+' essai(s) à reprendre</p>'+
- '<p>'+report(s.notes)+'</p><p><b>Dossier fédéral</b> · '+(s.evidence?(s.cleared?'Vidéo classée.':'Vidéo conservée, 2 points. Filature annoncée.'):'Aucune preuve.')+'</p><p>'+other+'</p>',
- [['Rejouer',()=>begin(false),true],['Retour au menu',mainMenu]]);
+ run=false;
+ let result=s.result;
+ if(!game){
+  const key=s.role;
+  record[key]=Math.min(record[key]??Infinity,Math.round(s.clock));save('history',record);
+  result={title:roles[key],route:key,
+   summary:({wave:'Le directeur dort. Toute la salle réfléchit en silence.',gift:'La première diapositive apparaît. June te garde une place.',help:'Un câble, deux tasses et une réunion sauvée.'})[key],
+   evidence:s.evidence&&!s.cleared?2:0,incidents:s.spill+s.tries,objectives:[!s.spill,!s.evidence||s.cleared,!s.tries]};
+  if(s.cleared&&s.evidence)book.cases=book.cases.filter(k=>k!==id);
+ }
+ complete(book,id,result,s.clock);storeBook();saved=null;save(slot(),null);
+ const after=nextOf(id);
+ function show(){
+  const next=after?['Suite · '+missions[after].name,()=>{select(after);begin(valid(saved))},true]:['Bilan de campagne',()=>journal(show),true];
+  const options=[next,['Rejouer',()=>begin(false)],['Retour au menu',mainMenu]];
+  if(after)options.push(['Bilan de campagne',()=>journal(show)]);
+  if(heat(book)>=4)options.unshift([heat(book)>=6?'Entretien avec Lane':'Épreuve de Lane',()=>journal(show,book.cases.at(-1)),true]);
+  const details=game?result.incidents+' incident(s)':s.spill+' café(s) perdu(s) · '+s.tries+' essai(s) à reprendre';
+  const lines=game?'':'<p>'+report(s.notes)+'</p><p>'+(s.evidence?(s.cleared?'Vidéo classée.':'Vidéo conservée. Filature annoncée.'):'Aucune preuve.')+'</p>';
+  modal('finish',missions[id].name+'  /  '+progress(book),result.title,
+   '<p><b>'+result.summary+'</b></p><p>'+Math.round(s.clock)+' s · '+s.walk.toFixed(1)+' m · '+details+'</p>'+
+   lines+'<p>'+checklist(id,result.objectives)+'</p><p>'+status(book)+'</p>',options);
+ }
+ show();
 }
 async function begin(again){
  if(mode==='loading')return;
  power();mode='loading';run=false;el('start').disabled=true;el('start').textContent='Ouverture de la cabine…';
  try{
-  world??=await makeWorld(canvas,cfg);
-  s=again&&valid(saved)?Object.assign(startState(),saved):startState();
+  world=await sceneFor(id,canvas,cfg);
+  const initial=game?game.start():startState();
+  s=again&&valid(saved)?Object.assign(initial,saved):initial;
+  s.heat=heat(book);save('last',id);
+  const m=missions[id];el('hud').toggleAttribute('data-other',!!game);
+  el('target').hidden=el('panel').hidden=el('reticle').hidden=!!game;
+  el('readout').hidden=!game;el('extend').disabled=false;el('extend').style.opacity=1;
+  el('radio').textContent='R · '+m.pilot;el('radio').title='Contacter '+m.pilot;
+  el('extend').textContent=game?'G · Guide':'X · Bras';
+  el('extend').title=game?'Guidage':'Déployer le bras';el('spill').style.opacity=0;
+  el('portrait').dataset.id=m.pilot;el('extend').classList.remove('on');
+  el('corner').textContent='MILO  /  M'+m.code;
   offsets[0]={};offsets[1]={};nav=null;timeMark=s.clock;tickAt=s.walk;
-  if(!again)say(s,'Piko','Approche de la machine. Touche l’objectif en haut pour suivre le guide.',7);
+  if(!again&&!game){
+   const line=book.visits.parking?.last==='return'?'Ton voisin a rapporté le ticket à June. À toi de préparer les deux cafés.':
+    s.heat?'Lane nous suit depuis le dernier incident. Prépare deux cafés et surveille le voyant.':
+    'Approche de la machine. Touche l’objectif en haut pour suivre le guide.';
+   say(s,'Piko',line,7);
+  }
   world.render(s,0,0,offsets);resume();stash();
  }catch(e){
   console.error(e);
@@ -132,12 +206,14 @@ canvas.addEventListener('webglcontextlost',ev=>{
  modal('error','Rendu interrompu','Image interrompue','<p>Recharge la cabine pour reprendre depuis ta dernière sauvegarde.</p>',[['Recharger',()=>location.reload(),true]]);
 });
 function guide(){
+ if(game)return perform('guide');
  if(!run||s.pour!==-1)return;
  power();
  if(nav){nav=null;return}
  const [id]=objective(s);nav={id,steps:route(s,world.blocks(s)),idle:0};sound('servo');
 }
 function radio(){
+ if(game)return perform('radio');
  if(!run)return;
  power();sound('radio');
  if(ready(s)&&bearing(s,'june').close){social(s,'call');s.yaw=Math.atan2(s.x+3.15,s.z+1.7);s.pitch=-.04}
@@ -155,12 +231,13 @@ function radio(){
  }
 }
 function stabilize(){
+ if(game)return perform('brace');
  if(!run)return;
  s.stable=!s.stable;
  if(s.stable){s.slosh=0;s.signal=0;s.stumble=0}
  sound('servo');say(s,'Milo',s.stable?'Appuis verrouillés. Je marche doucement.':'Appuis relâchés.',2);
 }
-function reach(){if(run){extend(s,1);sound('servo');stash()}}
+function reach(){if(game)return guide();if(run){extend(s,1);sound('servo');stash()}}
 function useHand(i){
  if(!run)return;
  if(!s.role&&bearing(s,'machine').close&&(!s.coffee[i]||s.pour===i))brew(s,i);
@@ -192,13 +269,67 @@ function choices(){
 }
 function trigger(i){
  if(!run)return;
+ if(game){if(i<game.view(s).actions.length)perform(i);return}
  const [,available]=choices(),entry=available[i];
  if(!entry)return;
  power();sound();entry[1]();
  if(s.done){sound('ok');end();return}
  stash();sync();
 }
+function perform(index){
+ if(!run)return;
+ power();sound(index==='radio'?'radio':index==='brace'||index==='guide'?'servo':'click');
+ const trouble=s.incidents;
+ game.act(s,index);
+ if(s.incidents>trouble)sound('spill');
+ if(s.done){sound('ok');end();return}
+ stash();sync();
+}
+function syncOther(){
+ const v=game.view(s),m=missions[id];
+ el('phase').textContent='0'+v.step+' / 0'+v.total;
+ el('goal').textContent=v.goal;el('meters').textContent=v.meters;
+ el('heading').style.transform='rotate('+(v.heading||0)+'rad)';
+ el('camera').className=s.evidence?'tape':v.camera==='Hors champ'?'':'live';
+ el('camText').textContent=v.camera;
+ el('portrait').hidden=v.speaker!==m.pilot;
+ el('link').className='';el('channel').textContent=v.speaker+(v.speaker===m.pilot?' / PRIVÉ':' / LOCAL');
+ if(el('words').textContent!==v.line)el('words').textContent=v.line;
+ el('spill').style.opacity=(s.pulse||s.contact)?.35:0;
+ el('prompt').textContent=v.hint;
+ displayActions(v.actions);displayGauge(v.gauge);
+ el('brace').classList.toggle('on',s.stable);el('extend').classList.toggle('on',!!s.guide);
+ el('readout').firstElementChild.textContent=v.left;
+ el('readout').lastElementChild.textContent=v.right;
+}
+function displayActions(names){
+ const stamp=names.join('/');
+ if(stamp===oldButtons&&el('actions').childElementCount===names.length)return;
+ oldButtons=stamp;el('actions').replaceChildren();
+ names.forEach((label,i)=>{
+   const btn=document.createElement('button');const kb=document.createElement('kbd');kb.textContent=i?i+1:'F';
+   btn.append(kb,label);btn.onclick=()=>trigger(i);el('actions').append(btn);
+ });
+}
+function displayGauge(g){
+ el('timing').hidden=!g;
+ if(!g)return;
+ el('band').style.left=g.lo*100+'%';el('band').style.width=(g.hi-g.lo)*100+'%';el('pin').style.left=g.value*100+'%';
+}
+function drive(dt,pad){
+ const cap=v=>clamp(v,-1,1);
+ const input={x:cap(axis('KeyD','KeyA')+joy.x+pad[0]),y:cap(axis('KeyW','KeyS')+joy.y-pad[1]),
+  lookX:cap(axis('ArrowRight','ArrowLeft')+pad[2]+lookX/dt),lookY:cap(axis('ArrowDown','ArrowUp')+pad[3]+lookY/dt)};
+ lookX-=clamp(lookX,-dt,dt);lookY-=clamp(lookY,-dt,dt);
+ const prev=s.walk;
+ game.update(s,dt,input,cfg);
+ if(s.done){sound('ok');end();return}
+ if(s.walk-tickAt>(id==='parking'?3:1.04)){tickAt=s.walk;sound('step')}
+ if(s.clock-timeMark>2){timeMark=s.clock;stash()}
+ syncOther();world.render(s,dt,(s.walk-prev)/dt,offsets);raf=requestAnimationFrame(frame);
+}
 function sync(){
+ if(game)return syncOther();
  const [id,goal,number]=objective(s),b=bearing(s,id),live=inFrame(s);
  el('phase').textContent='0'+number+' / 04';el('goal').textContent=goal;el('meters').textContent=b.d.toFixed(1)+' m';
  el('heading').style.transform='rotate('+angle(s.yaw-b.yaw)+'rad)';
@@ -210,20 +341,10 @@ function sync(){
  el('channel').textContent=s.speaker+(['June','Lane'].includes(s.speaker)?' / HALL':' / PRIVÉ');
  el('words').textContent=s.dialogue;
  el('spill').style.opacity=s.clock-s.spillAt<.5?1:s.slosh;
- const [prompt,items]=choices(),stamp=items.map(x=>x[0]).join('/');
+ const [prompt,items]=choices();
  el('prompt').textContent=s.signal>0?'Hoquet dans '+Math.ceil(s.signal)+' s · Appui !':s.slosh>.56?'Attention, tes cafés penchent !':prompt;
- if(stamp!==oldButtons){
-  oldButtons=stamp;el('actions').replaceChildren();
-  items.forEach(([label],i)=>{
-   const btn=document.createElement('button');const kb=document.createElement('kbd');kb.textContent=i?i+1:'F';
-   btn.append(kb,label);btn.onclick=()=>trigger(i);el('actions').append(btn);
-  });
- }
- el('timing').hidden=!(s.pour>=0||(id==='lens'&&b.close&&b.front&&!nav));
- if(!el('timing').hidden){
-  const {lo,hi,value}=s.pour>=0?{lo:.45,hi:.90,value:s.level}:tune(s,cfg.assist);
-  el('band').style.left=lo*100+'%';el('band').style.width=(hi-lo)*100+'%';el('pin').style.left=value*100+'%';
- }
+ displayActions(items.map(x=>x[0]));
+ displayGauge(s.pour>=0?{lo:.45,hi:.90,value:s.level}:id==='lens'&&b.close&&b.front&&!nav?tune(s,cfg.assist):null);
  for(let i=0;i<2;i++){
   const h=document.querySelector('[data-hand="'+i+'"]'),amount=s.pour===i?s.level:s.coffee[i];
   h.querySelector('i').style.width=amount*100+'%';h.classList.toggle('held',s.brace[i]||s.stable);
@@ -242,11 +363,12 @@ addEventListener('keydown',e=>{
  const c=e.code;if(e.repeat)return;
  if(c.startsWith('Arrow')||keyActions[c])e.preventDefault();
  keys.add(c);keyActions[c]?.();
- if(c==='KeyQ'||c==='KeyE')hand=c==='KeyQ'?0:1;
+ if(!game&&(c==='KeyQ'||c==='KeyE'))hand=c==='KeyQ'?0:1;
 });
 addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyQ'||e.code==='KeyE')hand=-1});
 const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
 function look(dx,dy){
+ if(game){lookX+=dx*1.6/innerHeight;lookY+=dy*1.6/innerHeight;return}
  nav=null;
  if(hand>=0){
   const o=offsets[hand];o.x=clamp((o.x||0)+dx*.00064,-.14,.14);o.y=clamp((o.y||0)-dy*.00064,-.11,.22);
@@ -260,7 +382,7 @@ canvas.onpointerdown=e=>{
  if(!run||drag)return;
  canvas.setPointerCapture(e.pointerId);
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,i:e.button===2?1:0};
- if(e.pointerType==='mouse'&&hand===-1)press={i:drag.i,t:s.clock};
+ if(!game&&e.pointerType==='mouse'&&hand===-1)press={i:drag.i,t:s.clock};
 };
 canvas.onpointermove=e=>{
  if(!run||!drag||e.pointerId!==drag.id)return;
@@ -289,7 +411,7 @@ function controller(){
  const p=navigator.getGamepads?.()?.[0];if(!p)return [0,0,0,0];
  const clicked=i=>p.buttons[i]?.pressed&&!padBefore[i];
  if(run){
-  const cmds=[()=>trigger(0),()=>trigger(2),()=>trigger(1),guide,stabilize,radio,()=>useHand(0),()=>useHand(1),reach,pause];
+  const cmds=[()=>trigger(0),()=>trigger(2),()=>trigger(1),guide,stabilize,radio,()=>game?trigger(0):useHand(0),()=>game?trigger(1):useHand(1),game?dossier:reach,pause];
   for(let i=0;i<cmds.length&&run;i++)if(clicked(i))cmds[i]();
  }else if(mode==='menu'&&clicked(0))begin(false);
  else if(['pause','dossier'].includes(mode)&&(clicked(9)||clicked(0)))resume();
@@ -345,6 +467,7 @@ function frame(now){
  if(!run)return;
  const dt=clamp((now-last)*.001,.001,.1);last=now;
  const pad=controller();if(!run)return;
+ if(game)return drive(dt,pad);
  const speed=walk(dt,pad),spills=s.spill,level=s.level;
  update(s,dt,speed,turn/dt,cfg.assist);turn=0;
  if(press&&s.clock-press.t>.92){

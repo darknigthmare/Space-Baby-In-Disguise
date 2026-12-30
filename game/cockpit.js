@@ -68,7 +68,7 @@ export function cockpit(){
   return {g,stick,side};
  });
  let width=0,height=0;
- return function(renderer,s,offsets,speed){
+ function draw(renderer,s,offsets,speed){
   if(width!==innerWidth||height!==innerHeight){
    width=innerWidth;height=innerHeight;
    camera.left=-width/2;camera.right=width/2;camera.top=height/2;camera.bottom=-height/2;camera.updateProjectionMatrix();
@@ -81,5 +81,7 @@ export function cockpit(){
    stick.rotation.x=-.06+Math.min(.3,s.extension*.3);
   });
   renderer.clearDepth();renderer.render(scene,camera);
- };
+ }
+ draw.dispose=()=>scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+ return draw;
 }

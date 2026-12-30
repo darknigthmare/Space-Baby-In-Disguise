@@ -165,9 +165,7 @@ async function machine(){
  const response=new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')));
  return (await loader.parseAsync(await response.arrayBuffer(),'')).scene;
 }
-export async function makeWorld(canvas,cfg){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
- renderer.autoClear=false;renderer.shadowMap.type=T.PCFSoftShadowMap;
+export async function makeWorld(canvas,cfg,renderer){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(63,1,.04,110);
  const office=buildOffice(scene),blocks=office.blocks;
  const machineObj=await machine();machineObj.position.set(-.74,.94,1.84);scene.add(machineObj);
@@ -246,7 +244,7 @@ export async function makeWorld(canvas,cfg){
   camera.updateProjectionMatrix();view.updateProjectionMatrix();
   mode=cfg.eco;
  }
- resize();addEventListener('resize',resize);
+ resize();
  return {resize,blocks:s=>s.evidence?withLane:blocks,render(s,dt,speed,offsets){
   if(mode!==cfg.eco)resize();
   const t=s.clock;

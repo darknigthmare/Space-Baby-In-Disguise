@@ -117,3 +117,69 @@ input{accent-color:var(--orange);cursor:pointer}input[type=checkbox]{width:21px;
  #camera{display:flex;padding:5px 7px;min-width:28px}
  #camText{display:none}
 }
+
+/* Le sélecteur tient sur le pupitre, y compris en portrait. */
+#menu{--cover:url(../assets/art/01-milo-et-martin.png)}
+#menu[data-id=parking]{--cover:url(../assets/art/05-ticket.png)}
+#menu[data-id=market]{--cover:url(../assets/art/04-rayon-frais.png)}
+.art{background-image:linear-gradient(90deg,#071d27 0,transparent 42%),linear-gradient(0deg,#071d27b0,transparent 25%),var(--cover)}
+.menucontent{max-width:min(660px,60vw)}
+h1{font-size:clamp(64px,min(10vw,16.5vh),154px);margin:2.5vh 0 3vh}
+#missions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:clamp(15px,3vh,28px)}
+#missions button{border:1px solid #5e8589;border-radius:8px;color:#dcf7ed;background:#0b2833e6;padding:11px 12px;font-size:14px}
+#missions span{color:var(--cyan);font:12px Board}
+#missions [aria-pressed=true]{background:var(--cyan);color:var(--ink);border-color:transparent}
+#missions [aria-pressed=true] span{color:var(--ink)}
+#missions .passed:after{content:' ✓'}
+#record{letter-spacing:.04em}
+#resume{color:#ffd49f}
+#journal{position:relative}
+#portrait[data-id=Bulle],#portrait[data-id=Zia]{background-image:url(../assets/art/03-la-laverie.png);background-size:564%;background-position:64% 45%;border-color:#7ac4ff}
+#portrait[data-id=Zia]{background-position:16.5% 29%;border-color:var(--cyan)}
+#readout{position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:15px;width:max-content;max-width:84vw;text-align:center;padding:11px 19px 16px;border:3px solid #ab937b;border-bottom:0;border-radius:18px 18px 0 0;background:#0f2c37;color:var(--cyan);font:bold 14px Flight}
+#readout i{height:19px;border-left:1px solid #678586}
+#hud[data-other] #actbar{bottom:66px}
+#hud[data-other] #link{top:14%}
+#hud[data-other] #words{font-size:14px}
+#hud[data-other] #tactile{bottom:20%}
+#hud[data-other] #prompt{max-width:480px}
+#hud[data-other] #actions{flex-wrap:nowrap}
+#hud[data-other] #actions button{max-width:31vw}
+#modalBody .case{background:#071d2780;margin:10px 0;border-radius:12px;padding:12px 15px}
+.case strong{color:var(--cyan)}
+#modalBody .case p{margin:4px 0;font-size:14px}
+.case em{color:#ffe2ab;font:12px Board}
+@media(max-height:650px),(max-width:910px){
+ h1{font-size:min(10vw,14vh);margin:12px 0}
+ .menucontent{max-width:65vw;margin:4vh 5vw}
+ .ticket{margin-bottom:13px}.ticket h2{font-size:30px}
+ #missions{gap:4px;margin-bottom:13px}
+ #missions button{font-size:12px;padding:8px}#missions span{font-size:10px}
+ #hud[data-other] #actbar{bottom:50px}
+ #readout{font-size:12px;padding:7px 12px 10px}
+ #hud[data-other] #words{font-size:12px}
+ #hud[data-other] #tactile{bottom:13%}
+}
+@media(max-height:470px) and (min-aspect-ratio:4/5){
+ .upper{display:none}.menucontent{margin:8px 4vw}h1{font-size:12vh;margin:4px 0 10px}
+ .ticket{max-width:88%;margin-bottom:8px}.ticket p{font-size:12px}.ticket h2{font-size:24px}
+ #hud[data-other] #link{top:14%;max-width:39vw}
+ #hud[data-other] #actbar{max-width:62vw}
+ #hud[data-other] #prompt{font-size:11px}
+ #readout{max-width:57vw}
+}
+@media(max-aspect-ratio:4/5){
+ .art{background-image:linear-gradient(0deg,#071d27 0,transparent 65%),var(--cover);background-position:52% 22%}
+ .menucontent{max-width:94vw;margin:0 4vw max(3vh,env(safe-area-inset-bottom));padding-top:27vh}
+ h1{font-size:min(17vw,10vh);margin:16px 0}
+ #missions{flex-wrap:nowrap}#missions button{flex:auto;font-size:12px;padding:9px 5px}
+ #missions span{display:block;font-size:10px}
+ .minor{gap:6px 12px}.minor button,.minor a{font-size:12px}
+ #hud[data-other] #actbar{bottom:calc(169px + env(safe-area-inset-bottom));width:92%;max-width:92%}
+ #readout{bottom:env(safe-area-inset-bottom);max-width:92vw;min-height:44px}
+ #hud[data-other] #tactile{bottom:calc(81px + env(safe-area-inset-bottom))}
+ #hud[data-other] #tactile button{max-width:75px}
+ #hud[data-other] #link{top:11%;max-width:88vw}
+ #hud[data-other] #objective{font-size:12px}
+ #hud[data-other] #actions button{min-height:42px}
+}

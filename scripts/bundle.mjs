@@ -16,7 +16,8 @@ const payload=gzipSync(read('game/assets/dual-03.glb'),{level:9}).toString('base
 const license=read('game/vendor/THREE-LICENSE.txt','utf8')+
  ['dm-sans','dm-mono','barlow-condensed'].map(f=>read('assets/fonts/'+f+'/OFL.txt','utf8')).join('\n');
 const book=JSON.stringify(edition).replaceAll('<','\\u003c');
-const tag='<script>globalThis.POLLEN_BOOK='+book+';globalThis.COFFEE_GLB="'+payload+'";\n'+code.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>';
+const models=Object.fromEntries(['car','milk'].map(k=>[k,gzipSync(read('game/assets/'+k+'.glb'),{level:9}).toString('base64')]));
+const tag='<script>globalThis.POLLEN_MODELS='+JSON.stringify(models)+';globalThis.POLLEN_BOOK='+book+';globalThis.COFFEE_GLB="'+payload+'";\n'+code.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>';
 const html=read('game/play.html','utf8').replace('../bible.html','bible.html')
  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>')
  .replace('<script type="module" src="main.js"></script>',()=>tag+'\n<!--\n'+license+'\n-->');
