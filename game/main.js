@@ -1,10 +1,11 @@
+import {foley} from './foley.js';
 import {sceneFor,games} from './scenes.js';
 import {missions,ids,heat,complete,restored,nextOf} from './campaign.js';
 import {progress,checklist,investigation,status} from './logbook.js';
 import {startState,angle,clamp,say,note,brew,spill,extend,update,roles,objective,bearing,route,ready,social,inFrame,free,choose,beats,lock,tune} from './mission.js';
 const $=q=>document.querySelector(q), el=id=>document.getElementById(id);
 const read=(key,d)=>{try{return JSON.parse(localStorage.getItem('pollen03:'+key))??d}catch{return d}};
-let disk=true;
+let disk=true,ambience;
 function save(key,value){try{localStorage.setItem('pollen03:'+key,JSON.stringify(value))}catch{disk=false}}
 const cfg=Object.assign({assist:false,sound:true,eco:matchMedia('(pointer:coarse)').matches,steady:true,speed:1},read('settings',{}));
 const canvas=el('world'),keys=new Set(),offsets=[{},{}],joy={x:0,y:0};
@@ -43,6 +44,7 @@ function buttons(container,items){
  }
 }
 function modal(kind,label,title,html,options){
+ ambience?.dispose();ambience=null;
  run=false;mode=kind;resetInputs();el('overline').textContent=label;el('modalTitle').textContent=title;
  el('modalBody').innerHTML=html;el('options').hidden=kind!=='config';modalActions=options;
  buttons(el('choices'),options);el('overlay').hidden=false;el('overlay').scrollTop=0;$('#choices button')?.focus({preventScroll:true});
@@ -62,7 +64,7 @@ function select(where){
  $('.ticket small').textContent=m.time+'  /  MISSION '+m.code;
  $('.ticket h2').textContent=m.title;$('.ticket p').textContent=m.pitch;
  el('resume').hidden=!valid(saved);
- el('record').textContent=progress(book)+'   ·   FBI +'+heat(book);
+ el('record').textContent=progress(book)+' · FBI +'+heat(book);
  el('start').textContent=valid(saved)?'Recommencer →':'Entrer dans le cockpit →';
 }
 function mainMenu(){
@@ -85,6 +87,7 @@ function otherHelp(back){
   [['Retour',back,true]]);
 }
 function resume(){
+ ambience?.dispose();ambience=cfg.sound?foley(audio,id):null;
  mode='play';el('overlay').hidden=true;el('menu').hidden=true;el('hud').hidden=false;last=performance.now();run=true;
  cancelAnimationFrame(raf);resetInputs();oldButtons='';sync();raf=requestAnimationFrame(frame);
 }
@@ -279,9 +282,10 @@ function trigger(i){
 function perform(index){
  if(!run)return;
  power();sound(index==='radio'?'radio':index==='brace'||index==='guide'?'servo':'click');
- const trouble=s.incidents;
+ const trouble=s.incidents,scan=id==='market'&&s.phase==='checkout'&&s.level;
  game.act(s,index);
  if(s.incidents>trouble)sound('spill');
+ else if(scan!==false&&s.level!==scan)ambience?.scan();
  if(s.done){sound('ok');end();return}
  stash();sync();
 }
@@ -324,7 +328,7 @@ function drive(dt,pad){
  const prev=s.walk;
  game.update(s,dt,input,cfg);
  if(s.done){sound('ok');end();return}
- if(s.walk-tickAt>(id==='parking'?3:1.04)){tickAt=s.walk;sound('step')}
+ ambience?.update(s);
  if(s.clock-timeMark>2){timeMark=s.clock;stash()}
  syncOther();world.render(s,dt,(s.walk-prev)/dt,offsets);raf=requestAnimationFrame(frame);
 }
@@ -358,7 +362,16 @@ el('objective').onclick=guide;el('radio').onclick=radio;el('extend').onclick=rea
 document.querySelectorAll('[data-hand]').forEach(h=>h.onclick=()=>useHand(+h.dataset.hand));
 const keyActions={Space:stabilize,KeyX:reach,KeyV:dossier,KeyG:guide,KeyR:radio,KeyP:pause,Escape:pause,KeyF:()=>trigger(0),Digit1:()=>trigger(0),Digit2:()=>trigger(1),Digit3:()=>trigger(2),KeyC:()=>{offsets[0]={};offsets[1]={}}};
 addEventListener('keydown',e=>{
- if(!run){if(!e.repeat&&e.code==='Escape'&&['pause','dossier'].includes(mode))resume();return}
+ if(!run){
+  if(e.code==='Escape'&&!e.repeat){
+   if(['pause','dossier'].includes(mode))resume();
+   else if(['help','config','journal','verdict','case'].includes(mode))el('choices').lastElementChild?.click();
+  }
+  if(mode==='menu'&&['ArrowLeft','ArrowRight'].includes(e.code)){
+   e.preventDefault();select(ids[(ids.indexOf(id)+(e.code==='ArrowLeft'?2:1))%3]);
+  }
+  return;
+ }
  if(e.ctrlKey||e.altKey||e.metaKey)return;
  const c=e.code;if(e.repeat)return;
  if(c.startsWith('Arrow')||keyActions[c])e.preventDefault();
@@ -413,9 +426,22 @@ function controller(){
  if(run){
   const cmds=[()=>trigger(0),()=>trigger(2),()=>trigger(1),guide,stabilize,radio,()=>game?trigger(0):useHand(0),()=>game?trigger(1):useHand(1),game?dossier:reach,pause];
   for(let i=0;i<cmds.length&&run;i++)if(clicked(i))cmds[i]();
- }else if(mode==='menu'&&clicked(0))begin(false);
- else if(['pause','dossier'].includes(mode)&&(clicked(9)||clicked(0)))resume();
- else if(mode==='finish'&&clicked(0))begin(false);
+ }else if(mode==='menu'){
+  if(clicked(14)||clicked(15))select(ids[(ids.indexOf(id)+(clicked(14)?2:1))%3]);
+  if(clicked(0))begin(valid(saved));
+  else if(clicked(3))journal();
+  else if(clicked(2))help(mainMenu);
+ }else if(mode!=='loading'){
+  const choices=[...el('choices').querySelectorAll('button')];
+  const k=choices.indexOf(document.activeElement);
+  if(clicked(9)&&['dossier','pause'].includes(mode))resume();
+  else if(clicked(0))choices[Math.max(0,k)]?.click();
+  else if(clicked(1))choices.at(-1)?.click();
+  else if(choices.length&&[12,13,14,15].some(clicked)){
+   const dir=clicked(12)||clicked(14)?-1:1;
+   choices[(k+dir+choices.length)%choices.length].focus();
+  }
+ }
  padBefore=p.buttons.map(b=>b.pressed);
  return [0,1,2,3].map(i=>Math.abs(p.axes[i])>.15?p.axes[i]:0);
 }

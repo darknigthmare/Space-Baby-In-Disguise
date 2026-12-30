@@ -6,7 +6,7 @@ Le [chapitre de la bible](../BIBLE.md#p30) prévoit une séquence de quinze minu
 
 | Guide et révision examinée | Entrées du projet | Usage dans le bureau |
 | --- | --- | --- |
-| [Level Design Master · 8c5311d](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/8c5311d5b9e639ccbd4860742c61d0e93df96b1d/.agents/skills/level-design-master) | [Codex](../.agents/skills/level-design-master/SKILL.md) · [Claude Code](../.claude/skills/level-design-master/SKILL.md) | Distinguer une cible visible d’une commande accessible, vérifier la circulation et le retour après un café perdu. |
+| [Level Design Master · 9152722](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/9152722b1e9949e9b0beed80fcf79d127e9e0e2e/.agents/skills/level-design-master) | [Codex](../.agents/skills/level-design-master/SKILL.md) · [Claude Code](../.claude/skills/level-design-master/SKILL.md) | Distinguer une cible visible d’une commande accessible, vérifier la circulation et le retour après un café perdu. |
 | [NextGen Contextual Tech · 4ff1d67](https://github.com/darknigthmare/Skills-NextGenContextualTech/tree/4ff1d67b0d054446acb82fdd6aeb3db45e062199/nextgen-contextual-tech) | [Codex](../.agents/skills/nextgen-contextual-tech/SKILL.md) · [Claude Code](../.claude/skills/nextgen-contextual-tech/SKILL.md) | Examiner le rendu de la pièce, le modèle Blender et les réglages sur les profils web, première personne et mobile. |
 
 Les renvois locaux permettent à chaque agent de consulter la révision courante du guide central. Le premier provient de la distribution liée de Level Design Master. Le second est propre au projet et pointe vers le dossier complet de NextGen. Les outils restent hors du jeu. Le chargement automatique dans chaque client dépend de sa configuration.
@@ -30,7 +30,7 @@ Les pas orthogonaux, les positions arrondies et l’enveloppe des personnages so
 
 ## Rendu et contrôles
 
-Le rapport sur sept fichiers sources croise 91 règles de lecture statique et 21 pistes de travail. La priorité est de garder les deux mains, les repères et les mêmes choix en mode économique. Le [modèle de la machine](../game/assets/dual-03.glb) contient 29 208 triangles répartis en huit primitives pour 1 114 784 octets. L’[outil de contrôle](../skills/check_m03.py) relit son en-tête et ses compteurs à chaque passage.
+Le rapport sur les fichiers sources croise 91 règles de lecture statique et 21 pistes de travail. La priorité est de garder les deux mains, les repères et les mêmes choix en mode économique. Le [modèle de la machine](../game/assets/dual-03.glb) contient 29 208 triangles répartis en huit primitives pour 1 114 784 octets. L’[outil de contrôle](../skills/check_m03.py) relit son en-tête et ses compteurs à chaque passage.
 
 Pendant la construction du décor dans Chromium, Three.js r170 a produit 30 obstacles et 1 407 instances réparties en 33 groupes. Les quatre trajets conservent les mêmes longueurs avec les obstacles exportés par le décor. Le rapport associe aussi `InstancedMesh` au mot-clé `lod`. Le code examiné regroupe des objets répétés sans apporter de preuve de changement de détail avec la distance.
 
@@ -46,3 +46,9 @@ python3 skills/check_m03.py ../Skills-LevelDesignMaster ../Skills-NextGenContext
 ```
 
 Le premier passage utilise les volumes de conception. Le second requiert Playwright et Chromium pour construire le [décor](../game/office.js) hors réseau et lire ses obstacles. La variable `CHROMIUM_PATH` permet d’utiliser un Chromium local. Les deux commandes utilisent les scripts de contrôle des deux guides sans modifier les sources du jeu.
+
+## Extension aux trajets de Bellhaven
+
+La révision 9152722 du guide de conception et la révision 4ff1d67 du guide technique ont été utilisées pour les deux nouveaux lieux. Les [tests du pont](../tests/parking.test.js) vérifient les distances d’arrêt et la reprise à plusieurs cadences. Les [tests du marché](../tests/market.test.js) suivent chaque chemin jusqu’au ticket et contrôlent les zones de collision. Les distances et limites figurent dans les fiches du [péage](PARKING.md) et du [magasin](MARCHE.md).
+
+Le site sépare les modèles de scène et les charge selon le lieu choisi. La version autonome les embarque. Un même moteur de rendu réutilise le contexte WebGL. Les scènes du pont et du magasin libèrent leurs ressources graphiques lors d’un changement de lieu. Le bureau est conservé après sa première visite. Les essais dans Chromium, y compris les changements de scène, valident le chargement et les interactions. Ils ne mesurent pas de gain de cadence ni de consommation sur appareil réel.

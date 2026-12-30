@@ -18,6 +18,11 @@ with sync_playwright() as pw:
     tab.click("#config")
     tab.check("#eco")
     tab.click("#choices button")
+    for code,place in [(14,'parking'),(15,'office')]:
+        tab.evaluate("k=>{ pad.buttons[k].pressed=true }",code)
+        tab.wait_for_selector('#menu[data-id="'+place+'"]')
+        tab.evaluate("k=>{ pad.buttons[k].pressed=false }",code)
+        tab.wait_for_timeout(175)
     tab.evaluate("pad.buttons[0].pressed=true")
     tab.wait_for_selector("#hud:not([hidden])")
     tab.evaluate("pad.buttons[0].pressed=false")
