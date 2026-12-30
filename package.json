@@ -1,0 +1,8 @@
+{
+  "name":"space-baby-in-disguise",
+  "version":"0.1.0",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"node scripts/bundle.mjs","test":"node --test tests/mission.test.js"},
+  "devDependencies":{"esbuild":"0.25.12"}
+}

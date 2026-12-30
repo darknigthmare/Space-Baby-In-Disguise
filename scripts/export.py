@@ -29,7 +29,7 @@ def inline_asset(match):
 
 
 def standalone_html():
-    markup = (ROOT / "index.html").read_text(encoding="utf-8")
+    markup = (ROOT / "bible.html").read_text(encoding="utf-8")
     # Retirer les seuls sauts de ligne éditoriaux ajoutés lors du découpage.
     markup = markup.replace("\n    <", "<")
     markup = re.sub(

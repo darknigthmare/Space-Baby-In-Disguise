@@ -1,0 +1,33 @@
+{
+  "name": "M03 • Portée horizontale des gestes ordinaires",
+  "unit": "m",
+  "dimensions": 2,
+  "max_readable": 4,
+  "max_usable": 2,
+  "blocks": {
+    "cloison-gauche": {"box": [[-8, -3.04], [-1.4, -2.96]], "channels": ["use"]},
+    "cloison-droite": {"box": [[1.4, -3.04], [8, -2.96]], "channels": ["use"]}
+  },
+  "targets": {
+    "machine": {"kind": "objective", "points": [[-0.74, 1.84]], "use": {"at": [-0.74, 1.84], "range": 2.18}},
+    "badge": {"kind": "objective", "points": [[1.14, 2.1]], "use": {"at": [1.14, 2.1], "range": 1.8}},
+    "June": {"kind": "objective", "points": [[2.68, 0.2]], "use": {"at": [2.68, 0.2], "range": 2.2}},
+    "Piko": {"kind": "landmark", "points": [[-3.15, -1.7]]},
+    "lecteur": {"kind": "objective", "points": [[1.57, -2.85]], "use": {"at": [1.57, -2.85], "range": 1.85}},
+    "micro": {"kind": "objective", "points": [[0, -5.15]], "use": {"at": [0, -5.15], "range": 1.85}, "read_range": 3.2},
+    "projecteur": {"kind": "objective", "points": [[1, -5.92]], "use": {"at": [1, -5.92], "range": 1.92}, "read_range": 3.2},
+    "cable": {"kind": "objective", "points": [[-4.65, -4.55]], "use": {"at": [-4.65, -4.55], "range": 1.8}, "read_range": 3.2}
+  },
+  "posts": {
+    "arrivee": {"at": [0, 4.35], "facing": [0, -1], "fov_deg": 90, "range": 12, "must_see": ["machine", "badge"]},
+    "service": {"at": [-0.75, 3.25], "facing": [0, -1], "fov_deg": 90, "range": 12, "must_use": ["machine"]},
+    "retrait": {"at": [1.25, 3], "facing": [0, -1], "fov_deg": 90, "range": 12, "must_use": ["badge"]},
+    "rencontre": {"at": [2.75, 1.5], "facing": [0, -1], "fov_deg": 90, "range": 12, "must_use": ["June"]},
+    "salut": {"at": [2.75, 1.5], "facing": [-1, -0.5], "fov_deg": 90, "range": 12, "must_see": ["Piko"]},
+    "entree": {"at": [1.5, -1.75], "facing": [0.5, -1], "fov_deg": 90, "range": 12, "must_use": ["lecteur"]},
+    "discours": {"at": [0, -4], "facing": [0, -1], "fov_deg": 90, "range": 12, "must_use": ["micro"]},
+    "projection": {"at": [1, -4.75], "facing": [0, -1], "fov_deg": 90, "range": 12, "must_use": ["projecteur"]},
+    "interface": {"at": [0.5, -4.25], "facing": [0, -1], "fov_deg": 90, "range": 12, "must_use": ["micro", "projecteur"]},
+    "entraide": {"at": [-3.5, -4.5], "facing": [-1, 0], "fov_deg": 90, "range": 12, "must_use": ["cable"]}
+  }
+}
